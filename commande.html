@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Commander une livraison</title>
+<meta name="theme-color" content="#15181c">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--noir:#15181c;--gris:#5a626b;--fond:#eef0f2;--jaune:#ffc400;--vert:#0a6e44;--rouge:#b3261e;--bleu:#1557c0}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fond);color:var(--noir);font:17px/1.4 system-ui,-apple-system,Roboto,sans-serif}
+.col{max-width:560px;margin:auto}
+header{background:var(--noir);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 14px}
+header .col{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header small{display:block;font-size:14px;color:#c9ced4}
+header h1{font-size:22px;margin:0;color:var(--jaune);overflow-wrap:anywhere}
+main{padding:14px 14px 40px}
+.bloc{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px}
+.nom{font-size:22px;font-weight:700;margin:0}
+.sub{color:var(--gris);margin:6px 0 0}
+.btns{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+button,.btn{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:54px;padding:12px 16px;cursor:pointer;flex:1 1 40%;display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;background:#e1e5e9;color:var(--noir)}
+.ok{background:var(--vert);color:#fff}
+.petit{min-height:44px;padding:8px 14px;flex:none;font-size:15px}
+:focus-visible{outline:3px solid var(--bleu);outline-offset:2px}
+label{display:block;font-weight:600;margin-top:14px}
+input,textarea{font:inherit;width:100%;margin-top:5px;padding:13px;border:1.5px solid #8a929b;border-radius:10px;background:#fff;color:inherit}
+textarea{min-height:96px;resize:vertical}
+#err{color:var(--rouge);font-weight:600}
+#fait{font-weight:700;color:var(--vert);overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header><div class="col"><div><small>Livraison à moto</small><h1 id="titre">Commander une livraison</h1></div><a class="btn petit" id="appel" hidden>Appeler</a></div></header>
+<main class="col">
+<form class="bloc" id="f">
+<p class="nom">Votre commande</p>
+<label>Votre nom<input name="client" autocomplete="name" maxlength="80" required></label>
+<label>Votre téléphone<input name="tel" type="tel" autocomplete="tel" maxlength="30" required></label>
+<label>Adresse de livraison<input name="adr" autocomplete="street-address" maxlength="200" placeholder="Rue, numéro, quartier, étage"></label>
+<div class="btns"><button type="button" id="pos">Ajouter ma position GPS</button></div>
+<p id="posTxt" class="sub" role="status"></p>
+<label>Que faut-il livrer ?<textarea name="detail" maxlength="600" required placeholder="Exemple : récupérer un colis chez… et me le livrer"></textarea></label>
+<label>Montant à payer en DH (si vous le connaissez)<input name="montant" inputmode="decimal" autocomplete="off" maxlength="12"></label>
+<p id="err" role="alert"></p>
+<p class="sub">Envoyez la commande au livreur :</p>
+<div class="btns">
+<button class="ok" value="wa" id="wa">Par WhatsApp</button>
+<button class="ok" value="sms" id="sms">Par SMS</button>
+<button value="autre">Autre application</button>
+</div>
+<p id="fait" role="status"></p>
+</form>
+</main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),f=$('#f');
+const q=new URLSearchParams(location.hash.slice(1)),T=(q.get('t')||'').replace(/[^\d+]/g,'').slice(0,20),N=(q.get('n')||'').slice(0,40);
+/* Numéro pour WhatsApp : 06… devient 2126… (Maroc), +33… et 0033… restent tels quels. */
+const INTL=T.replace(/^\+|^00/,'').replace(/^0/,'212');
+let p=null,id=crypto.randomUUID();
+f.addEventListener('input',()=>{id=crypto.randomUUID();$('#fait').textContent=''});
+function construire(){
+  const v=n=>f[n].value.trim(),json=JSON.stringify({i:id,c:v('client'),t:v('tel'),a:v('adr'),d:v('detail'),m:v('montant'),p});
+  const code=btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const lien=new URL('./',location.href).href+'?c='+code;
+  return{lien,texte:'Nouvelle commande de '+v('client')+' ('+v('tel')+')\nAdresse : '+(v('adr')||'position GPS jointe')+'\nÀ livrer : '+v('detail')+'\n'+(v('montant')?'Montant : '+v('montant')+' DH\n':'')+'Ouvrir dans l’app : '+lien};
+}
+$('#pos').onclick=()=>{
+  $('#posTxt').textContent='Recherche de votre position…';
+  navigator.geolocation.getCurrentPosition(e=>{p=[+e.coords.latitude.toFixed(6),+e.coords.longitude.toFixed(6)];id=crypto.randomUUID();$('#posTxt').textContent='Position ajoutée : le livreur verra le trajet jusqu’à vous.'},
+    ()=>{$('#posTxt').textContent='Position introuvable. Écrivez l’adresse complète.'},{enableHighAccuracy:true,timeout:15000});
+};
+f.onsubmit=e=>{
+  e.preventDefault();const v=n=>f[n].value.trim(),err=$('#err'),fait=$('#fait');err.textContent='';
+  if(!v('adr')&&!p){err.textContent='Écrivez l’adresse ou ajoutez votre position GPS.';return}
+  if(v('montant')&&!/^\d[\d\s]*([.,]\d+)?$/.test(v('montant'))){err.textContent='Écrivez le montant en chiffres, ou laissez vide.';return}
+  const m=construire(),par=e.submitter&&e.submitter.value,t=encodeURIComponent(m.texte);
+  localStorage.client=JSON.stringify({client:v('client'),tel:v('tel'),adr:v('adr')});
+  fait.textContent='Appuyez sur « Envoyer » dans le message qui s’ouvre. Le livreur vous répondra.';
+  if(par==='wa')location.href='https://wa.me/'+INTL+'?text='+t;
+  else if(par==='sms')location.href='sms:'+T+'?&body='+t;
+  else if(navigator.share)navigator.share({text:m.texte}).catch(()=>{});
+  else navigator.clipboard.writeText(m.texte).then(()=>fait.textContent='Commande copiée : collez-la dans un message au livreur.',()=>fait.textContent=m.texte);
+};
+if(N){$('#titre').textContent='Commander avec '+N;document.title='Commander avec '+N}
+if(T){$('#appel').hidden=false;$('#appel').href='tel:'+T}
+else{$('#wa').hidden=$('#sms').hidden=true}
+try{const m=JSON.parse(localStorage.client);for(const n of ['client','tel','adr'])f[n].value=m[n]||''}catch{}
+</script>
+</body>
+</html>

@@ -27,7 +27,7 @@ header h1{font-size:20px;margin:0}
 main{padding:14px 14px calc(100px + env(safe-area-inset-bottom))}
 nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--trait);z-index:1100;padding-bottom:env(safe-area-inset-bottom)}
 nav .col{display:flex}
-nav a{flex:1;text-align:center;padding:18px 4px;color:var(--gris);text-decoration:none;font-weight:600;border-top:4px solid transparent}
+nav a{flex:1;text-align:center;padding:18px 2px;font-size:15px;color:var(--gris);text-decoration:none;font-weight:600;border-top:4px solid transparent}
 nav a.on{color:var(--noir);border-color:var(--jaune)}
 h2{font-size:17px;margin:22px 2px 8px}
 .bloc{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px}
@@ -67,6 +67,7 @@ textarea{min-height:76px;resize:vertical}
 .photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
 .photos button{position:absolute;top:4px;right:4px;min-height:40px;width:40px;padding:0;background:var(--noir);color:#fff}
 .vide{text-align:center;padding:36px 16px}
+.neuf{border:3px solid var(--jaune)}
 #err{color:var(--rouge);font-weight:600}
 dialog{border:0;padding:0;background:#000;max-width:100vw;max-height:100dvh}dialog img{max-width:100vw;max-height:88dvh;display:block}
 </style>
@@ -75,7 +76,7 @@ dialog{border:0;padding:0;background:#000;max-width:100vw;max-height:100dvh}dial
 <header><div class="col" id="tete"></div></header>
 <main class="col" id="vue"></main>
 <nav><div class="col">
-<a href="#/">À livrer</a><a href="#/carte">Carte</a><a href="#/histo">Historique</a>
+<a href="#/">À livrer</a><a href="#/carte">Carte</a><a href="#/histo">Historique</a><a href="#/lien">Clients</a>
 </div></nav>
 <dialog id="zoom"><img alt="Photo de la livraison"><button data-a="fermer" style="width:100%;border-radius:0">Fermer</button></dialog>
 <script>
@@ -139,7 +140,10 @@ const minuit=(moins=0)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getD
 const kmTxt=k=>k<1?Math.round(k*1000)+' m':k.toLocaleString('fr-FR',{maximumFractionDigits:1})+' km';
 function km(a,b){const r=Math.PI/180,x=Math.sin((b[0]-a[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((b[1]-a[1])*r/2)**2;return 12742*Math.asin(Math.sqrt(x))}
 const aFaire=()=>liste.filter(l=>l.etat==='afaire');
-const finies=()=>liste.filter(l=>l.etat!=='afaire').sort((a,b)=>b.fin-a.fin);
+const nouvelles=()=>liste.filter(l=>l.etat==='nouvelle').sort((a,b)=>a.cree-b.cree);
+const finies=()=>liste.filter(l=>['livree','echec','refusee'].includes(l.etat)).sort((a,b)=>b.fin-a.fin);
+const prixTxt=l=>l.montant?dh(l.montant):l.src?'Prix à fixer':'Déjà payé';
+const etatTxt=l=>({livree:'Livrée',refusee:'Refusée'})[l.etat]||'Non livrée';
 const total=ls=>ls.reduce((s,l)=>s+(l.encaisse||0),0);
 /* La plus proche d'abord, puis la plus proche de celle-ci, etc. */
 function tournee(){
@@ -202,15 +206,16 @@ const lieu=l=>esc(l.adr||(l.p?l.p.map(x=>x.toFixed(5)).join(', '):'Lien de posit
 const distance=l=>moi&&l.p?' · '+kmTxt(km(moi,l.p)):'';
 const appeler=l=>l.tel?'<a class="btn" href="tel:'+esc(l.tel.replace(/[^\d+]/g,''))+'">Appeler</a>':'';
 /* ---------- Écrans ---------- */
-let affichees=[];
+let affichees=[],avis='';
 const page=()=>location.hash.replace(/^#\/?/,'').split('/');
 const titre=(t,ret='#/')=>$('#tete').innerHTML='<h1>'+t+'</h1><a class="btn petit" href="'+ret+'">Retour</a>';
 function resume(){
-  const j=finies().filter(l=>l.fin>=minuit());
-  $('#tete').innerHTML='<div><small>Encaissé aujourd’hui</small><b>'+dh(total(j))+'</b></div><small style="text-align:right">'+j.filter(l=>l.etat==='livree').length+' livrée(s)<br>'+aFaire().length+' à faire</small>';
+  const j=finies().filter(l=>l.fin>=minuit()),nv=nouvelles().length;
+  document.title=(nv?'('+nv+') ':'')+'Livreur Moto';
+  $('#tete').innerHTML='<div><small>Encaissé aujourd’hui</small><b>'+dh(total(j))+'</b></div><small style="text-align:right">'+j.filter(l=>l.etat==='livree').length+' livrée(s)<br>'+aFaire().length+' à faire'+(nv?'<br><b style="font-size:15px">'+nv+' nouvelle(s)</b>':'')+'</small>';
 }
 function fiche(l,suite){
-  return'<section class="bloc"><div class="ligne"><p class="nom">'+esc(l.client)+'</p><span class="prix">'+(l.montant?dh(l.montant):'Déjà payé')+'</span></div><p class="sub">'+lieu(l)+'</p>'
+  return'<section class="bloc"><div class="ligne"><p class="nom">'+esc(l.client)+'</p><span class="prix">'+prixTxt(l)+'</span></div><p class="sub">'+lieu(l)+'</p>'
   +(l.note?'<p>'+esc(l.note)+'</p>':'')
   +(l.p?'<div class="carte" id="carte"></div><p class="trajet" id="trajet">'+(moi?'Calcul du trajet…':'')+'</p>':'')
   +boutonsGps(l)+'<div class="btns">'+appeler(l)+'<a class="btn ok" href="#/f/'+l.id+'">Terminer</a></div>'+suite+'</section>';
@@ -222,11 +227,11 @@ function carteFiche(l){
 }
 const E={
   ''(){
-    resume();const t=tournee(),demo=liste.some(l=>l.demo);
-    vue.innerHTML=(demo?'<div class="info">Démo : ces livraisons sont des exemples inventés.<div class="btns"><button data-a="demo">Effacer les exemples et commencer</button></div></div>':'')
-    +bandeauGps()+'<div class="btns" style="margin:0 0 12px"><a class="btn go" href="#/n">+ Nouvelle livraison</a></div>'
+    resume();const t=tournee(),nv=nouvelles(),demo=liste.some(l=>l.demo);
+    vue.innerHTML=(avis?'<div class="info">'+avis+'</div>':'')+(demo?'<div class="info">Démo : ces livraisons sont des exemples inventés.<div class="btns"><button data-a="demo">Effacer les exemples et commencer</button></div></div>':'')
+    +bandeauGps()+(nv.length?'<h2>Nouvelles commandes</h2>'+nv.map(nouvelle).join(''):'')+'<div class="btns" style="margin:0 0 12px"><a class="btn go" href="#/n">+ Nouvelle livraison</a></div>'
     +(t.length?'<h2>Prochaine livraison</h2>'+fiche(t[0],'<div class="btns"><a class="btn petit" style="flex:1" href="#/l/'+t[0].id+'">Voir ou modifier</a></div>'):'<div class="bloc vide"><p class="nom">Aucune livraison à faire</p><p class="sub">Ajoute la première avec un lien Maps ou Waze.</p></div>')
-    +(t.length>1?'<h2>Ensuite</h2>'+t.slice(1).map((l,i)=>'<a class="rang" href="#/l/'+l.id+'"><span class="num">'+(i+2)+'</span><div><strong>'+esc(l.client)+'</strong><p class="sub">'+lieu(l)+distance(l)+'</p></div><span class="prix">'+(l.montant?dh(l.montant):'Déjà payé')+'</span></a>').join(''):'');
+    +(t.length>1?'<h2>Ensuite</h2>'+t.slice(1).map((l,i)=>'<a class="rang" href="#/l/'+l.id+'"><span class="num">'+(i+2)+'</span><div><strong>'+esc(l.client)+'</strong><p class="sub">'+lieu(l)+distance(l)+'</p></div><span class="prix">'+prixTxt(l)+'</span></a>').join(''):'');
     if(t[0])carteFiche(t[0]);
   },
   carte(){
@@ -238,12 +243,13 @@ const E={
   },
   async l(id){
     const l=lit(id);if(!l)return location.replace('#/');
+    if(l.etat==='nouvelle'){titre('Nouvelle commande');vue.innerHTML=nouvelle(l);return}
     if(l.etat==='afaire'){
       titre('Livraison');
       vue.innerHTML=bandeauGps()+fiche(l,'<div class="btns"><a class="btn" href="#/e/'+id+'">Modifier</a><button class="fin" data-a="suppr" data-id="'+id+'">Supprimer</button></div>');
       return carteFiche(l);
     }
-    titre(l.etat==='livree'?'Livrée':'Non livrée','#/histo');
+    titre(etatTxt(l),'#/histo');
     const ph=await photosDe(id);if(page()[1]!==id)return;
     const ecart=l.etat==='livree'&&l.mode!=='Déjà payé'?l.encaisse-l.montant:0;
     vue.innerHTML='<section class="bloc"><p class="nom">'+esc(l.client)+'</p><p class="sub">'+lieu(l)+'</p><p>'+jour(l.fin)+' à '+heure(l.fin)+'</p>'
@@ -265,6 +271,14 @@ const E={
     +'<label>Remarque<input name="remarque" value="'+esc(l.remarque)+'" placeholder="Laissé au gardien, client absent…"></label><p id="err" role="alert"></p>'
     +'<div class="btns"><button class="ok">Livrée</button></div><div class="btns"><button type="button" class="fin" data-a="echec">Non livrée</button></div></form>';
   },
+  lien(){
+    resume();
+    vue.innerHTML='<section class="bloc"><p class="nom">Recevoir les commandes</p><p class="sub">Envoie ton lien à tes clients. Ils remplissent leur commande et te l’envoient par message. Tu touches le lien du message : la commande arrive dans « À livrer ».</p>'
+    +'<label>Ton nom (vu par le client)<input name="monNom" autocomplete="off" value="'+esc(localStorage.nom)+'"></label><label>Ton téléphone (avec +indicatif si hors Maroc)<input name="monTel" type="tel" autocomplete="off" value="'+esc(localStorage.tel)+'"></label>'
+    +'<div class="btns"><button class="go" data-a="partager">Envoyer mon lien</button><button data-a="copier">Copier le lien</button></div><p id="lu" class="trajet" role="status" style="overflow-wrap:anywhere"></p>'
+    +'<div class="btns"><a class="btn" id="voir" target="_blank" rel="noopener" href="'+esc(urlClient())+'">Voir la page du client</a></div></section>'
+    +'<div class="info">Si le lien d’une commande ne s’ouvre pas dans l’app : copie tout le message, puis « + Nouvelle livraison » et « Coller ».</div>';
+  },
   histo(){
     resume();const per=localStorage.per||'0';
     const debut={0:minuit(),7:minuit(6),m:+new Date(new Date().getFullYear(),new Date().getMonth(),1),t:0}[per];
@@ -274,7 +288,7 @@ const E={
     +'<section class="bloc" style="margin-top:12px"><p class="sub">Total encaissé, '+liv.length+' livraison(s)</p><p class="gros prix" style="margin:0">'+dh(total(liv))+'</p>'
     +['Espèces','Carte','Virement'].map(m=>'<div class="ligne"><span>'+m+'</span><strong>'+dh(total(liv.filter(l=>l.mode===m)))+'</strong></div>').join('')
     +(ls.length?'<div class="btns"><button data-a="csv">Exporter pour Excel</button></div>':'')+'</section>'
-    +([...jours].map(([j,x])=>'<h2 class="ligne"><span>'+j+'</span><span>'+dh(total(x))+'</span></h2>'+x.map(l=>'<a class="rang" href="#/l/'+l.id+'"><div><strong>'+esc(l.client)+'</strong><p class="sub">'+heure(l.fin)+' · '+lieu(l)+(l.nbPhotos?' · '+l.nbPhotos+' photo(s)':'')+'</p></div><span class="prix'+(l.etat==='livree'?'':' non')+'">'+(l.etat==='livree'?dh(l.encaisse):'Non livrée')+'</span></a>').join('')).join('')||'<div class="bloc vide">Aucune livraison terminée sur cette période.</div>');
+    +([...jours].map(([j,x])=>'<h2 class="ligne"><span>'+j+'</span><span>'+dh(total(x))+'</span></h2>'+x.map(l=>'<a class="rang" href="#/l/'+l.id+'"><div><strong>'+esc(l.client)+'</strong><p class="sub">'+heure(l.fin)+' · '+lieu(l)+(l.nbPhotos?' · '+l.nbPhotos+' photo(s)':'')+'</p></div><span class="prix'+(l.etat==='livree'?'':' non')+'">'+(l.etat==='livree'?dh(l.encaisse):etatTxt(l))+'</span></a>').join('')).join('')||'<div class="bloc vide">Aucune livraison terminée sur cette période.</div>');
   }
 };
 const galerie=(ph,suppr)=>ph.length?'<div class="photos">'+ph.map((p,i)=>'<figure><img src="'+esc(p.img)+'" alt="Photo '+(i+1)+' de la livraison" data-a="zoom">'+(suppr?'<button type="button" aria-label="Supprimer la photo" data-a="supprPhoto" data-id="'+p.id+'">×</button>':'')+'</figure>').join('')+'</div>':'';
@@ -299,7 +313,9 @@ function placer(p,precis,msg){
   carte.setView(p,16);
 }
 function analyser(){
-  const f=$('#liv'),r=lire(f.colle.value);brouillon.lien=r.lien;
+  const f=$('#liv'),code=f.colle.value.match(/[?&]c=([\w-]{20,})/);
+  if(code){importer(code[1]).then(ok=>{if(ok)location.hash='#/';else $('#lu').textContent='Commande illisible. Demande au client de la renvoyer.'});return}
+  const r=lire(f.colle.value);brouillon.lien=r.lien;
   if(r.adr&&!f.adr.value)f.adr.value=r.adr.slice(0,200);
   if(r.tel&&!f.tel.value)f.tel.value=r.tel;
   if(r.p)placer(r.p,true,'Position trouvée dans le lien.');
@@ -334,14 +350,36 @@ async function reduire(fichier){
 async function majPhotos(id){const ph=await photosDe(id),l=lit(id);if(l.etat!=='afaire')await garder({...l,nbPhotos:ph.length});if($('#gal'))$('#gal').innerHTML=galerie(ph,true)}
 async function exporter(){
   const c=s=>'"'+String(s??'').replace(/^(?=[=@])/,"'").replace(/"/g,'""')+'"',v=n=>String(n||0).replace('.',',');
-  const txt=String.fromCharCode(65279)+[['Date','Heure','Client','Téléphone','Adresse','État','Prévu (DH)','Encaissé (DH)','Paiement','Remarque','Photos'],...affichees.map(l=>[new Date(l.fin).toLocaleDateString('fr-FR'),heure(l.fin),l.client,l.tel,l.adr,l.etat==='livree'?'Livrée':'Non livrée',v(l.montant),v(l.encaisse),l.mode,l.remarque,l.nbPhotos||0])].map(r=>r.map(c).join(';')).join('\r\n');
+  const txt=String.fromCharCode(65279)+[['Date','Heure','Client','Téléphone','Adresse','État','Prévu (DH)','Encaissé (DH)','Paiement','Remarque','Photos'],...affichees.map(l=>[new Date(l.fin).toLocaleDateString('fr-FR'),heure(l.fin),l.client,l.tel,l.adr,etatTxt(l),v(l.montant),v(l.encaisse),l.mode,l.remarque,l.nbPhotos||0])].map(r=>r.map(c).join(';')).join('\r\n');
   const f=new File([txt],'livraisons.csv',{type:'text/csv'});
   if(/iPhone|iPad|Android/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(()=>{});return}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
+/* ---------- Commandes envoyées par un client (lien reçu par message) ---------- */
+const txt=(s,n)=>typeof s==='string'?s.trim().slice(0,n):'';
+const urlClient=()=>new URL('commande.html',location.href.split('#')[0]).href+'#n='+encodeURIComponent(localStorage.nom||'')+'&t='+encodeURIComponent(localStorage.tel||'');
+async function importer(code){
+  try{
+    const c=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(code.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0)))),id=txt(c.i,40);
+    if(!id)return false;
+    if(lit(id))return true;
+    const p=Array.isArray(c.p)&&c.p.length===2&&Math.abs(c.p[0])<=90&&Math.abs(c.p[1])<=180?[+c.p[0],+c.p[1]]:null;
+    await garder({id,etat:'nouvelle',src:'client',cree:Date.now(),client:txt(c.c,80)||'Client',tel:txt(c.t,30),adr:txt(c.a,200),note:txt(c.d,600),montant:nombre(c.m),p,precis:true,lien:''});
+    return true;
+  }catch{return false}
+}
+const nouvelle=l=>'<section class="bloc neuf"><div class="ligne"><p class="nom">'+esc(l.client)+'</p><span class="prix">'+(l.montant?dh(l.montant):'')+'</span></div><p class="sub">'+lieu(l)+distance(l)+'</p>'+(l.note?'<p>'+esc(l.note)+'</p>':'')
+  +'<div class="btns"><button class="ok" data-a="accepter" data-id="'+l.id+'">Accepter</button><button data-a="refuser" data-id="'+l.id+'">Refuser</button></div>'+(l.tel?'<div class="btns">'+appeler(l)+'</div>':'')+'</section>';
 /* ---------- Actions ---------- */
 const A={
   gps,
+  accepter:async b=>{await garder({...lit(b.dataset.id),etat:'afaire'});page()[0]?location.hash='#/':afficher()},
+  refuser:async b=>{
+    if(!b.dataset.sur){b.dataset.sur=1;b.textContent='Toucher encore pour refuser';return}
+    await garder({...lit(b.dataset.id),etat:'refusee',fin:Date.now(),encaisse:0,mode:''});page()[0]?location.hash='#/':afficher();
+  },
+  partager:()=>{if(navigator.share)navigator.share({text:'Pour commander une livraison'+(localStorage.nom?' avec '+localStorage.nom:'')+' :',url:urlClient()}).catch(()=>{});else A.copier()},
+  copier:()=>navigator.clipboard.writeText(urlClient()).then(()=>$('#lu').textContent='Lien copié.',()=>$('#lu').textContent=urlClient()),
   coller:async()=>{const f=$('#liv');try{f.colle.value=await navigator.clipboard.readText();analyser()}catch{$('#lu').textContent='Appuie longtemps dans la case, puis « Coller ».';f.colle.focus()}},
   chercher,
   choisir:b=>{placer(b.dataset.p.split(',').map(Number),false,'Adresse placée. Vérifie le point sur la carte.');$('#res').textContent=''},
@@ -359,7 +397,11 @@ const A={
   demo:async()=>{for(const l of liste.filter(l=>l.demo))await supprimer(l.id);afficher()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b)});
-document.addEventListener('input',e=>{if(e.target.name==='colle')analyser()});
+document.addEventListener('input',e=>{
+  const n=e.target.name;
+  if(n==='colle')analyser();
+  if(n==='monNom'||n==='monTel'){localStorage[n==='monNom'?'nom':'tel']=e.target.value.trim();$('#voir').href=urlClient()}
+});
 document.addEventListener('change',async e=>{
   if(e.target.name==='per'){localStorage.per=e.target.value;afficher()}
   if(e.target.id==='photo'&&e.target.files[0]){
@@ -386,7 +428,7 @@ function afficher(){
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#/'+nom));
   E[nom](id);
 }
-addEventListener('hashchange',()=>{scrollTo(0,0);afficher()});
+addEventListener('hashchange',()=>{scrollTo(0,0);avis='';afficher()});
 /* ---------- Exemples de la démo (inventés) ---------- */
 async function exemples(){
   const h=3600e3,n=Date.now(),mode=['Espèces','Espèces','Carte'];
@@ -395,6 +437,7 @@ async function exemples(){
   const c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=480;
   x.fillStyle='#cfd6dc';x.fillRect(0,0,480,480);x.fillStyle='#b98a55';x.fillRect(110,150,260,210);x.fillStyle='#e2c08f';x.fillRect(215,150,50,210);x.fillStyle='#15181c';x.font='bold 32px system-ui';x.textAlign='center';x.fillText('Photo exemple',240,430);
   for(const[i,[client,adr,p,montant,note]]of faire.entries())await garder({id:crypto.randomUUID(),demo:true,etat:'afaire',cree:n+i,client,adr,p,precis:true,montant,note,tel:'',lien:''});
+  await garder({id:crypto.randomUUID(),demo:true,src:'client',etat:'nouvelle',cree:n,client:'Client exemple G',adr:'Racine, Casablanca',p:[33.5880,-7.6400],precis:true,montant:0,note:'Récupérer un colis à la pharmacie et me le livrer',tel:'',lien:''});
   for(const[i,[client,adr,p,montant,encaisse,fin]]of fait.entries()){
     const id=crypto.randomUUID();await garder({id,demo:true,etat:'livree',cree:fin-h,fin,client,adr,p,precis:true,montant,encaisse,mode:mode[i],note:'',tel:'',lien:'',remarque:'',nbPhotos:1});
     await base('photos','readwrite',s=>s.add({liv:id,img:c.toDataURL('image/jpeg',.7)}));
@@ -405,7 +448,11 @@ async function exemples(){
   if(!localStorage.vu){if(!liste.length)await exemples();localStorage.vu='1'}
   if(localStorage.gps)gps();
   const q=new URLSearchParams(location.search),partage=[q.get('title'),q.get('text'),q.get('url')].filter(Boolean).join(' ');
-  if(partage){history.replaceState(null,'',location.pathname+'#/n');afficher();$('#liv').colle.value=partage;analyser()}
+  if(q.get('c')){
+    history.replaceState(null,'',location.pathname+'#/');if(!await importer(q.get('c')))avis='Ce lien de commande est illisible. Demande au client de la renvoyer.';
+    afficher();
+  }
+  else if(partage){history.replaceState(null,'',location.pathname+'#/n');afficher();$('#liv').colle.value=partage;analyser()}
   else afficher();
   if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 })().catch(e=>{vue.innerHTML='<div class="info">L’application ne peut pas enregistrer sur ce téléphone. Quitte la navigation privée puis réessaie.</div>';console.error(e)});
