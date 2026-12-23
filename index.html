@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Livreur Moto</title>
+<meta name="description" content="Livraisons à moto : trajet, encaissement, photos et historique.">
+<meta name="theme-color" content="#15181c">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Livreur">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<style>
+:root{--noir:#15181c;--gris:#5a626b;--trait:#d9dde1;--fond:#eef0f2;--jaune:#ffc400;--vert:#0a6e44;--rouge:#b3261e;--bleu:#1557c0}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fond);color:var(--noir);font:17px/1.4 system-ui,-apple-system,Roboto,sans-serif;font-variant-numeric:tabular-nums}
+.col{max-width:560px;margin:auto}
+header{background:var(--noir);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 14px;position:sticky;top:0;z-index:1100}
+header .col{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
+header b{font-size:28px;line-height:1.1;color:var(--jaune);white-space:nowrap}
+header small{display:block;font-size:14px;color:#c9ced4}
+header h1{font-size:20px;margin:0}
+main{padding:14px 14px calc(100px + env(safe-area-inset-bottom))}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--trait);z-index:1100;padding-bottom:env(safe-area-inset-bottom)}
+nav .col{display:flex}
+nav a{flex:1;text-align:center;padding:18px 4px;color:var(--gris);text-decoration:none;font-weight:600;border-top:4px solid transparent}
+nav a.on{color:var(--noir);border-color:var(--jaune)}
+h2{font-size:17px;margin:22px 2px 8px}
+.bloc{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px}
+.nom{font-size:22px;font-weight:700;margin:0;overflow-wrap:anywhere}
+.sub{color:var(--gris);margin:2px 0 0;overflow-wrap:anywhere}
+.ligne{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.prix{font-weight:700;font-size:20px;color:var(--vert);white-space:nowrap}
+.prix.gros{font-size:32px}
+.prix.non{color:var(--rouge);font-size:16px}
+.rang{display:flex;gap:12px;align-items:center;background:#fff;border-radius:14px;padding:14px;margin-bottom:8px;color:inherit;text-decoration:none}
+.rang>div{flex:1;min-width:0}.rang strong{display:block;overflow-wrap:anywhere}
+.rang .sub{font-size:15px}
+.num,.pin{background:var(--noir);color:var(--jaune);font-weight:700;border-radius:50%;width:32px;height:32px;display:grid;place-items:center;flex:none}
+.pin{border:2px solid #fff;box-shadow:0 1px 4px #0006}
+.moi{width:22px;height:22px;margin:5px;border-radius:50%;background:var(--bleu);border:4px solid #fff;box-shadow:0 0 0 2px var(--bleu)}
+.btns{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+button,.btn{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:54px;padding:12px 16px;cursor:pointer;flex:1;display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;background:#e1e5e9;color:var(--noir)}
+.go{background:var(--jaune)}.ok{background:var(--vert);color:#fff}.fin{background:none;color:var(--rouge)}
+.petit{min-height:44px;padding:8px 14px;flex:none;font-size:15px}
+:focus-visible{outline:3px solid var(--bleu);outline-offset:2px}
+label{display:block;font-weight:600;margin-top:14px}
+input,textarea{font:inherit;width:100%;margin-top:5px;padding:13px;border:1.5px solid #8a929b;border-radius:10px;background:#fff;color:inherit}
+textarea{min-height:76px;resize:vertical}
+.gros{font-size:32px;font-weight:700}
+.choix{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.choix label{margin:0;flex:1 1 40%;position:relative}
+.choix input{position:absolute;opacity:0;width:1px;height:1px}
+.choix span{display:grid;place-items:center;min-height:50px;border-radius:10px;border:1.5px solid #8a929b;background:#fff}
+.choix input:checked+span{background:var(--noir);color:var(--jaune);border-color:var(--noir)}
+.choix input:focus-visible+span{outline:3px solid var(--bleu)}
+.carte{height:210px;border-radius:12px;margin-top:12px;z-index:0;background:#dfe3e6}
+.carte.grande{height:calc(100dvh - 300px);min-height:300px;margin-top:0}
+.info{background:#fff3c4;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.trajet{font-weight:700;margin:10px 0 0}
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.photos figure{margin:0;position:relative}
+.photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
+.photos button{position:absolute;top:4px;right:4px;min-height:40px;width:40px;padding:0;background:var(--noir);color:#fff}
+.vide{text-align:center;padding:36px 16px}
+#err{color:var(--rouge);font-weight:600}
+dialog{border:0;padding:0;background:#000;max-width:100vw;max-height:100dvh}dialog img{max-width:100vw;max-height:88dvh;display:block}
+</style>
+</head>
+<body>
+<header><div class="col" id="tete"></div></header>
+<main class="col" id="vue"></main>
+<nav><div class="col">
+<a href="#/">À livrer</a><a href="#/carte">Carte</a><a href="#/histo">Historique</a>
+</div></nav>
+<dialog id="zoom"><img alt="Photo de la livraison"><button data-a="fermer" style="width:100%;border-radius:0">Fermer</button></dialog>
+<script>
+'use strict';
+/* ---------- Lecture d'un lien ou d'un message Maps / Waze ---------- */
+function geohash(h){
+  let la=[-90,90],lo=[-180,180],pair=true;
+  for(const c of h){
+    const v='0123456789bcdefghjkmnpqrstuvwxyz'.indexOf(c);
+    if(v<0)return null;
+    for(let b=16;b;b>>=1){const r=pair?lo:la,m=(r[0]+r[1])/2;r[v&b?0:1]=m;pair=!pair}
+  }
+  return[(la[0]+la[1])/2,(lo[0]+lo[1])/2];
+}
+function lire(texte){
+  let t=texte;try{t=decodeURIComponent(texte)}catch{}
+  const lien=(texte.match(/https:\/\/\S+/)||[''])[0];
+  const N='(-?\\d{1,3}\\.\\d+)',V='\\s*,\\s*\\+?';
+  let p=null;
+  for(const r of ['!3d'+N+'!4d'+N,'[?&](?:q|query|ll|sll|destination|daddr|to|center)=(?:ll\\.|loc:)?'+N+V+N,'/(?:search|place|dir)/(?:[^/]*/)?'+N+V+N,'@'+N+V+N,'(?:^|\\s)'+N+V+N]){
+    const m=t.match(new RegExp(r));
+    if(m&&Math.abs(m[1])<=90&&Math.abs(m[2])<=180){p=[+m[1],+m[2]];break}
+  }
+  const w=t.match(/waze\.com\/ul\/h([0-9a-z]{6,})/);
+  if(!p&&w)p=geohash(w[1]);
+  const tel=(texte.replace(/https?:\/\/\S+/g,' ').match(/(?:\+212|00212|\b0)[\s.-]?[5-7](?:[\s.-]?\d){8}\b/)||[''])[0];
+  let adr=texte.replace(/https?:\/\/\S+/g,' ').replace(tel,' ').replace(new RegExp(N+V+N),' ').replace(/\s+/g,' ').trim();
+  if(!adr){
+    const m=t.match(/\/place\/([^/@]+)/)||t.match(/[?&](?:q|query|destination|daddr)=([^&]+)/);
+    if(m&&!/^(?:loc:)?-?\d+\.\d+,/.test(m[1]))adr=m[1].replace(/\+/g,' ');
+  }
+  return{lien,p,tel,adr};
+}
+/* ---------- Données (sur le téléphone) ---------- */
+const db=new Promise((ok,ko)=>{
+  const r=indexedDB.open('livreur',1);
+  r.onupgradeneeded=()=>{r.result.createObjectStore('livraisons',{keyPath:'id'});r.result.createObjectStore('photos',{keyPath:'id',autoIncrement:true}).createIndex('liv','liv')};
+  r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error);
+});
+async function base(store,mode,f){
+  const t=(await db).transaction(store,mode),q=f(t.objectStore(store));
+  return new Promise((ok,ko)=>{t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>ko(t.error)});
+}
+let liste=[];
+const lit=id=>liste.find(l=>l.id===id);
+async function garder(l){await base('livraisons','readwrite',s=>s.put(l));const i=liste.findIndex(x=>x.id===l.id);i<0?liste.push(l):liste[i]=l}
+const photosDe=id=>base('photos','readonly',s=>s.index('liv').getAll(id));
+async function supprimer(id){
+  for(const p of await photosDe(id))await base('photos','readwrite',s=>s.delete(p.id));
+  await base('livraisons','readwrite',s=>s.delete(id));liste=liste.filter(l=>l.id!==id);
+}
+/* ---------- Petits outils ---------- */
+const $=s=>document.querySelector(s),vue=$('#vue');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const dh=n=>(+n||0).toLocaleString('fr-FR',{maximumFractionDigits:2})+' DH';
+const nombre=s=>{const n=parseFloat(String(s).replace(/\s/g,'').replace(',','.'));return n>0?Math.round(n*100)/100:0};
+const chiffres=s=>/^\s*\d[\d\s]*([.,]\d+)?\s*$/.test(s);
+const heure=d=>new Date(d).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const jour=d=>new Date(d).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const minuit=(moins=0)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-moins);return+d};
+const kmTxt=k=>k<1?Math.round(k*1000)+' m':k.toLocaleString('fr-FR',{maximumFractionDigits:1})+' km';
+function km(a,b){const r=Math.PI/180,x=Math.sin((b[0]-a[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((b[1]-a[1])*r/2)**2;return 12742*Math.asin(Math.sqrt(x))}
+const aFaire=()=>liste.filter(l=>l.etat==='afaire');
+const finies=()=>liste.filter(l=>l.etat!=='afaire').sort((a,b)=>b.fin-a.fin);
+const total=ls=>ls.reduce((s,l)=>s+(l.encaisse||0),0);
+/* La plus proche d'abord, puis la plus proche de celle-ci, etc. */
+function tournee(){
+  const r=aFaire().filter(l=>l.p),sans=aFaire().filter(l=>!l.p),o=[];let ici=moi;
+  if(!ici)return aFaire().sort((a,b)=>a.cree-b.cree);
+  while(r.length){r.sort((a,b)=>km(ici,a.p)-km(ici,b.p));o.push(r.shift());ici=o.at(-1).p}
+  return o.concat(sans);
+}
+/* ---------- GPS ---------- */
+let moi=null,suivi=null,gpsErr='';
+function gps(){
+  if(suivi!==null)navigator.geolocation.clearWatch(suivi);
+  suivi=navigator.geolocation.watchPosition(e=>{
+    const premier=!moi;moi=[e.coords.latitude,e.coords.longitude];gpsErr='';localStorage.gps='1';
+    if(premier&&['','carte','l'].includes(page()[0]))afficher();else bouger();
+  },e=>{
+    gpsErr=e.code===1?'GPS refusé. Autorise la localisation pour ce site dans les réglages du téléphone, puis réessaie.':'Position introuvable pour le moment. Vérifie que la localisation est allumée.';
+    if(!moi&&['','carte','l'].includes(page()[0]))afficher();
+  },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+}
+const bandeauGps=()=>moi?'':'<div class="info">'+(gpsErr||'Active le GPS pour voir le trajet et trier les livraisons par distance.')+'<div class="btns"><button class="go" data-a="gps">Activer le GPS</button></div></div>';
+/* ---------- Cartes et trajet ---------- */
+let carte=null,mMoi=null,trace=null,cible=null,depart=null;
+const icone=(c,t='')=>L.divIcon({className:'',html:'<div class="'+c+'">'+t+'</div>',iconSize:[32,32],iconAnchor:[16,16]});
+function ouvrirCarte(el,points){
+  if(!window.L){el.textContent='Carte indisponible sans internet.';return}
+  carte=L.map(el).setView(points[0]||moi||[33.5731,-7.5898],14);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(carte);
+  mMoi=moi?L.marker(moi,{icon:icone('moi')}).addTo(carte):null;
+  const tous=points.concat(moi?[moi]:[]);
+  if(tous.length>1)carte.fitBounds(tous,{padding:[30,30],maxZoom:17});
+}
+async function tracer(points){
+  if(!moi||!points.length||!carte)return;
+  cible=points;depart=moi;const c=carte,info=$('#trajet');
+  try{
+    const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+[moi,...points].map(p=>p[1]+','+p[0]).join(';')+'?overview=full&geometries=geojson',{signal:AbortSignal.timeout(12000)});
+    const j=await r.json();if(j.code!=='Ok')throw 0;
+    if(c!==carte)return;
+    if(trace)trace.remove();
+    trace=L.geoJSON(j.routes[0].geometry,{style:{color:'#1557c0',weight:6,opacity:.8}}).addTo(carte);
+    info.textContent=kmTxt(j.routes[0].distance/1000)+' par la route, environ '+Math.max(1,Math.round(j.routes[0].duration/60))+' min';
+  }catch{
+    if(c!==carte)return;
+    let k=0,a=moi;for(const p of points){k+=km(a,p);a=p}
+    info.textContent=kmTxt(k)+' à vol d’oiseau (trajet indisponible)';
+  }
+}
+function bouger(){
+  if(!carte)return;
+  if(mMoi)mMoi.setLatLng(moi);else mMoi=L.marker(moi,{icon:icone('moi')}).addTo(carte);
+  if(cible&&km(depart,moi)>.15)tracer(cible);
+}
+const urlMaps=l=>l.lien&&(!l.p||!l.precis)&&!/waze/.test(l.lien)?l.lien:'https://www.google.com/maps/dir/?api=1&travelmode=driving&dir_action=navigate&destination='+encodeURIComponent(l.p?l.p.join(','):l.adr);
+const urlWaze=l=>l.lien&&!l.p&&/waze/.test(l.lien)?l.lien:'https://waze.com/ul?navigate=yes&'+(l.p?'ll='+l.p.join(','):'q='+encodeURIComponent(l.adr));
+const boutonsGps=l=>'<div class="btns">'
+  +(l.p||l.adr||!/waze/.test(l.lien)?'<a class="btn go" target="_blank" rel="noopener" href="'+esc(urlMaps(l))+'">Aller avec Maps</a>':'')
+  +(l.p||l.adr||/waze/.test(l.lien)?'<a class="btn go" target="_blank" rel="noopener" href="'+esc(urlWaze(l))+'">Aller avec Waze</a>':'')+'</div>';
+const lieu=l=>esc(l.adr||(l.p?l.p.map(x=>x.toFixed(5)).join(', '):'Lien de position'));
+const distance=l=>moi&&l.p?' · '+kmTxt(km(moi,l.p)):'';
+const appeler=l=>l.tel?'<a class="btn" href="tel:'+esc(l.tel.replace(/[^\d+]/g,''))+'">Appeler</a>':'';
+/* ---------- Écrans ---------- */
+let affichees=[];
+const page=()=>location.hash.replace(/^#\/?/,'').split('/');
+const titre=(t,ret='#/')=>$('#tete').innerHTML='<h1>'+t+'</h1><a class="btn petit" href="'+ret+'">Retour</a>';
+function resume(){
+  const j=finies().filter(l=>l.fin>=minuit());
+  $('#tete').innerHTML='<div><small>Encaissé aujourd’hui</small><b>'+dh(total(j))+'</b></div><small style="text-align:right">'+j.filter(l=>l.etat==='livree').length+' livrée(s)<br>'+aFaire().length+' à faire</small>';
+}
+function fiche(l,suite){
+  return'<section class="bloc"><div class="ligne"><p class="nom">'+esc(l.client)+'</p><span class="prix">'+(l.montant?dh(l.montant):'Déjà payé')+'</span></div><p class="sub">'+lieu(l)+'</p>'
+  +(l.note?'<p>'+esc(l.note)+'</p>':'')
+  +(l.p?'<div class="carte" id="carte"></div><p class="trajet" id="trajet">'+(moi?'Calcul du trajet…':'')+'</p>':'')
+  +boutonsGps(l)+'<div class="btns">'+appeler(l)+'<a class="btn ok" href="#/f/'+l.id+'">Terminer</a></div>'+suite+'</section>';
+}
+function carteFiche(l){
+  if(!l.p)return;
+  ouvrirCarte($('#carte'),[l.p]);if(!carte)return;
+  L.marker(l.p,{icon:icone('pin','1')}).addTo(carte);tracer([l.p]);
+}
+const E={
+  ''(){
+    resume();const t=tournee(),demo=liste.some(l=>l.demo);
+    vue.innerHTML=(demo?'<div class="info">Démo : ces livraisons sont des exemples inventés.<div class="btns"><button data-a="demo">Effacer les exemples et commencer</button></div></div>':'')
+    +bandeauGps()+'<div class="btns" style="margin:0 0 12px"><a class="btn go" href="#/n">+ Nouvelle livraison</a></div>'
+    +(t.length?'<h2>Prochaine livraison</h2>'+fiche(t[0],'<div class="btns"><a class="btn petit" style="flex:1" href="#/l/'+t[0].id+'">Voir ou modifier</a></div>'):'<div class="bloc vide"><p class="nom">Aucune livraison à faire</p><p class="sub">Ajoute la première avec un lien Maps ou Waze.</p></div>')
+    +(t.length>1?'<h2>Ensuite</h2>'+t.slice(1).map((l,i)=>'<a class="rang" href="#/l/'+l.id+'"><span class="num">'+(i+2)+'</span><div><strong>'+esc(l.client)+'</strong><p class="sub">'+lieu(l)+distance(l)+'</p></div><span class="prix">'+(l.montant?dh(l.montant):'Déjà payé')+'</span></a>').join(''):'');
+    if(t[0])carteFiche(t[0]);
+  },
+  carte(){
+    resume();const t=tournee().filter(l=>l.p);
+    vue.innerHTML=bandeauGps()+'<div class="carte grande" id="carte"></div><p class="trajet" id="trajet">'+(t.length?'':'Aucune livraison à placer sur la carte.')+'</p>';
+    ouvrirCarte($('#carte'),t.map(l=>l.p));if(!carte)return;
+    t.forEach((l,i)=>L.marker(l.p,{icon:icone('pin',i+1),title:l.client}).addTo(carte).on('click',()=>location.hash='#/l/'+l.id));
+    tracer(t.map(l=>l.p));
+  },
+  async l(id){
+    const l=lit(id);if(!l)return location.replace('#/');
+    if(l.etat==='afaire'){
+      titre('Livraison');
+      vue.innerHTML=bandeauGps()+fiche(l,'<div class="btns"><a class="btn" href="#/e/'+id+'">Modifier</a><button class="fin" data-a="suppr" data-id="'+id+'">Supprimer</button></div>');
+      return carteFiche(l);
+    }
+    titre(l.etat==='livree'?'Livrée':'Non livrée','#/histo');
+    const ph=await photosDe(id);if(page()[1]!==id)return;
+    const ecart=l.etat==='livree'&&l.mode!=='Déjà payé'?l.encaisse-l.montant:0;
+    vue.innerHTML='<section class="bloc"><p class="nom">'+esc(l.client)+'</p><p class="sub">'+lieu(l)+'</p><p>'+jour(l.fin)+' à '+heure(l.fin)+'</p>'
+    +(l.etat==='livree'?'<p class="gros prix" style="margin:0">'+dh(l.encaisse)+'</p><p class="sub">'+esc(l.mode)+(ecart?' · prévu '+dh(l.montant)+', '+(ecart<0?'manque ':'en plus ')+dh(Math.abs(ecart)):'')+'</p>':'<p class="prix non">Rien encaissé</p>')
+    +(l.note?'<p>'+esc(l.note)+'</p>':'')+(l.remarque?'<p>'+esc(l.remarque)+'</p>':'')+galerie(ph)
+    +(l.pFin?'<p><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+l.pFin.join(',')+'">Voir où la livraison a été terminée</a></p>':'')
+    +'<div class="btns">'+appeler(l)+'<a class="btn" href="#/f/'+id+'">Corriger</a></div><div class="btns"><button data-a="refaire" data-id="'+id+'">Remettre à livrer</button><button class="fin" data-a="suppr" data-id="'+id+'">Supprimer</button></div></section>';
+  },
+  n(){formulaire({client:'',tel:'',adr:'',lien:'',montant:'',note:'',p:null})},
+  e(id){const l=lit(id);l?formulaire(l):location.replace('#/')},
+  async f(id){
+    const l=lit(id);if(!l)return location.replace('#/');
+    titre('Terminer : '+esc(l.client),'#/l/'+id);
+    const ph=await photosDe(id);if(page()[1]!==id)return;
+    const val=l.etat==='livree'?l.encaisse:l.montant,mode=l.mode||(l.montant?'Espèces':'Déjà payé');
+    vue.innerHTML='<form class="bloc" data-id="'+id+'" id="fin"><label style="margin-top:0">Montant encaissé (DH)<input class="gros" name="encaisse" inputmode="decimal" autocomplete="off" value="'+esc(String(val||0).replace('.',','))+'"></label>'
+    +'<div class="choix" role="radiogroup" aria-label="Paiement">'+['Espèces','Carte','Virement','Déjà payé'].map(m=>'<label><input type="radio" name="mode" value="'+m+'"'+(m===mode?' checked':'')+'><span>'+m+'</span></label>').join('')+'</div>'
+    +'<div id="gal">'+galerie(ph,true)+'</div><div class="btns"><label class="btn go" style="margin:0">Prendre une photo<input id="photo" type="file" accept="image/*" capture="environment" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>'
+    +'<label>Remarque<input name="remarque" value="'+esc(l.remarque)+'" placeholder="Laissé au gardien, client absent…"></label><p id="err" role="alert"></p>'
+    +'<div class="btns"><button class="ok">Livrée</button></div><div class="btns"><button type="button" class="fin" data-a="echec">Non livrée</button></div></form>';
+  },
+  histo(){
+    resume();const per=localStorage.per||'0';
+    const debut={0:minuit(),7:minuit(6),m:+new Date(new Date().getFullYear(),new Date().getMonth(),1),t:0}[per];
+    const ls=affichees=finies().filter(l=>l.fin>=debut),liv=ls.filter(l=>l.etat==='livree'),jours=new Map();
+    for(const l of ls){const k=jour(l.fin);jours.has(k)?jours.get(k).push(l):jours.set(k,[l])}
+    vue.innerHTML='<div class="choix">'+[['0','Aujourd’hui'],['7','7 jours'],['m','Ce mois'],['t','Tout']].map(([v,t])=>'<label><input type="radio" name="per" value="'+v+'"'+(v===per?' checked':'')+'><span>'+t+'</span></label>').join('')+'</div>'
+    +'<section class="bloc" style="margin-top:12px"><p class="sub">Total encaissé, '+liv.length+' livraison(s)</p><p class="gros prix" style="margin:0">'+dh(total(liv))+'</p>'
+    +['Espèces','Carte','Virement'].map(m=>'<div class="ligne"><span>'+m+'</span><strong>'+dh(total(liv.filter(l=>l.mode===m)))+'</strong></div>').join('')
+    +(ls.length?'<div class="btns"><button data-a="csv">Exporter pour Excel</button></div>':'')+'</section>'
+    +([...jours].map(([j,x])=>'<h2 class="ligne"><span>'+j+'</span><span>'+dh(total(x))+'</span></h2>'+x.map(l=>'<a class="rang" href="#/l/'+l.id+'"><div><strong>'+esc(l.client)+'</strong><p class="sub">'+heure(l.fin)+' · '+lieu(l)+(l.nbPhotos?' · '+l.nbPhotos+' photo(s)':'')+'</p></div><span class="prix'+(l.etat==='livree'?'':' non')+'">'+(l.etat==='livree'?dh(l.encaisse):'Non livrée')+'</span></a>').join('')).join('')||'<div class="bloc vide">Aucune livraison terminée sur cette période.</div>');
+  }
+};
+const galerie=(ph,suppr)=>ph.length?'<div class="photos">'+ph.map((p,i)=>'<figure><img src="'+esc(p.img)+'" alt="Photo '+(i+1)+' de la livraison" data-a="zoom">'+(suppr?'<button type="button" aria-label="Supprimer la photo" data-a="supprPhoto" data-id="'+p.id+'">×</button>':'')+'</figure>').join('')+'</div>':'';
+let brouillon=null,marque=null;
+function formulaire(l){
+  brouillon={p:l.p,precis:l.precis,lien:l.lien};marque=null;
+  titre(l.id?'Modifier':'Nouvelle livraison',l.id?'#/l/'+l.id:'#/');
+  vue.innerHTML='<form class="bloc" id="liv" data-id="'+(l.id||'')+'"><label style="margin-top:0">Lien Maps, Waze ou message du client<textarea name="colle" placeholder="Colle ici le lien reçu">'+esc(l.lien)+'</textarea></label><div class="btns"><button type="button" data-a="coller">Coller</button></div>'
+  +'<p id="lu" class="trajet" role="status"></p>'
+  +'<label>Adresse<input name="adr" autocomplete="off" value="'+esc(l.adr)+'" placeholder="Rue, quartier, ville"></label><div class="btns"><button type="button" data-a="chercher">Chercher l’adresse</button><button type="button" data-a="ici">Je suis sur place</button></div><div id="res"></div>'
+  +'<div class="carte" id="carte"></div><p class="sub">Touche la carte pour placer ou corriger le point.</p>'
+  +'<label>Client<input name="client" autocomplete="off" value="'+esc(l.client)+'"></label><label>Téléphone<input name="tel" type="tel" autocomplete="off" value="'+esc(l.tel)+'"></label>'
+  +'<label>Montant à encaisser (DH)<input name="montant" inputmode="decimal" autocomplete="off" value="'+esc(String(l.montant||'').replace('.',','))+'"></label><label>Note<input name="note" value="'+esc(l.note)+'" placeholder="Étage, code, contenu…"></label>'
+  +'<p id="err" role="alert"></p><div class="btns"><button class="ok">Enregistrer</button></div></form>';
+  ouvrirCarte($('#carte'),l.p?[l.p]:[]);
+  if(carte){carte.on('click',e=>placer([e.latlng.lat,e.latlng.lng],true,'Point placé sur la carte.'));if(l.p)placer(l.p,l.precis,'')}
+}
+function placer(p,precis,msg){
+  brouillon.p=p;brouillon.precis=precis;$('#lu').textContent=msg;
+  if(!carte)return;
+  if(marque)marque.setLatLng(p);else marque=L.marker(p,{icon:icone('pin','●')}).addTo(carte);
+  carte.setView(p,16);
+}
+function analyser(){
+  const f=$('#liv'),r=lire(f.colle.value);brouillon.lien=r.lien;
+  if(r.adr&&!f.adr.value)f.adr.value=r.adr.slice(0,200);
+  if(r.tel&&!f.tel.value)f.tel.value=r.tel;
+  if(r.p)placer(r.p,true,'Position trouvée dans le lien.');
+  else if(r.lien)$('#lu').textContent='Lien gardé : il s’ouvrira directement dans Maps ou Waze. Pour voir la distance et le trajet ici, cherche l’adresse ou touche la carte.';
+  else $('#lu').textContent='';
+}
+async function chercher(){
+  const q=$('#liv').adr.value.trim(),z=$('#res'),c=moi||[33.5731,-7.5898];
+  if(!q){z.textContent='Écris d’abord une adresse.';return}
+  z.textContent='Recherche…';
+  try{
+    const r=await fetch('https://photon.komoot.io/api/?limit=5&lang=fr&lat='+c[0].toFixed(2)+'&lon='+c[1].toFixed(2)+'&q='+encodeURIComponent(q),{signal:AbortSignal.timeout(12000)});
+    if(!r.ok)throw 0;
+    const fs=(await r.json()).features;
+    z.innerHTML=fs.length?fs.map(f=>{const p=f.properties;return'<button type="button" style="width:100%;margin-top:8px;justify-content:flex-start;text-align:left" data-a="choisir" data-p="'+f.geometry.coordinates[1]+','+f.geometry.coordinates[0]+'">'+esc([...new Set([p.name,[p.housenumber,p.street].filter(Boolean).join(' '),p.district,p.city,p.country])].filter(Boolean).join(', '))+'</button>'}).join(''):'Adresse introuvable. Essaie avec le quartier, ou touche la carte.';
+  }catch{z.textContent='Recherche impossible. Vérifie internet, ou touche la carte.'}
+}
+async function terminer(etat){
+  const f=$('#fin'),l=lit(f.dataset.id),mode=f.mode.value;
+  if(etat==='livree'&&mode!=='Déjà payé'&&!chiffres(f.encaisse.value)){$('#err').textContent='Écris le montant encaissé en chiffres (0 si rien).';return}
+  const neuf=l.etat==='afaire';
+  await garder({...l,etat,encaisse:etat==='livree'&&mode!=='Déjà payé'?nombre(f.encaisse.value):0,mode:etat==='livree'?mode:'',remarque:f.remarque.value.trim(),fin:neuf?Date.now():l.fin,pFin:neuf?moi:l.pFin,nbPhotos:(await photosDe(l.id)).length});
+  location.hash=neuf?'#/':'#/l/'+l.id;
+}
+async function reduire(fichier){
+  const u=URL.createObjectURL(fichier),i=new Image();
+  try{i.src=u;await i.decode()}finally{URL.revokeObjectURL(u)}
+  const k=Math.min(1,1280/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');
+  c.width=i.naturalWidth*k;c.height=i.naturalHeight*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',.72);
+}
+async function majPhotos(id){const ph=await photosDe(id),l=lit(id);if(l.etat!=='afaire')await garder({...l,nbPhotos:ph.length});if($('#gal'))$('#gal').innerHTML=galerie(ph,true)}
+async function exporter(){
+  const c=s=>'"'+String(s??'').replace(/^(?=[=@])/,"'").replace(/"/g,'""')+'"',v=n=>String(n||0).replace('.',',');
+  const txt=String.fromCharCode(65279)+[['Date','Heure','Client','Téléphone','Adresse','État','Prévu (DH)','Encaissé (DH)','Paiement','Remarque','Photos'],...affichees.map(l=>[new Date(l.fin).toLocaleDateString('fr-FR'),heure(l.fin),l.client,l.tel,l.adr,l.etat==='livree'?'Livrée':'Non livrée',v(l.montant),v(l.encaisse),l.mode,l.remarque,l.nbPhotos||0])].map(r=>r.map(c).join(';')).join('\r\n');
+  const f=new File([txt],'livraisons.csv',{type:'text/csv'});
+  if(/iPhone|iPad|Android/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(()=>{});return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+/* ---------- Actions ---------- */
+const A={
+  gps,
+  coller:async()=>{const f=$('#liv');try{f.colle.value=await navigator.clipboard.readText();analyser()}catch{$('#lu').textContent='Appuie longtemps dans la case, puis « Coller ».';f.colle.focus()}},
+  chercher,
+  choisir:b=>{placer(b.dataset.p.split(',').map(Number),false,'Adresse placée. Vérifie le point sur la carte.');$('#res').textContent=''},
+  ici:()=>{if(moi)placer(moi,true,'Position GPS actuelle enregistrée.');else{gps();$('#lu').textContent='Recherche du GPS… autorise la localisation, puis touche encore.'}},
+  echec:()=>terminer('echec'),
+  refaire:async b=>{await garder({...lit(b.dataset.id),etat:'afaire',encaisse:0,mode:'',fin:null,pFin:null});location.hash='#/'},
+  suppr:async b=>{
+    if(!b.dataset.sur){b.dataset.sur=1;b.textContent='Toucher encore pour supprimer';return}
+    const ret=lit(b.dataset.id).etat==='afaire'?'#/':'#/histo';await supprimer(b.dataset.id);location.hash=ret;
+  },
+  supprPhoto:async b=>{await base('photos','readwrite',s=>s.delete(+b.dataset.id));majPhotos($('#fin').dataset.id)},
+  zoom:b=>{$('#zoom img').src=b.src;$('#zoom').showModal()},
+  fermer:()=>$('#zoom').close(),
+  csv:exporter,
+  demo:async()=>{for(const l of liste.filter(l=>l.demo))await supprimer(l.id);afficher()}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b)});
+document.addEventListener('input',e=>{if(e.target.name==='colle')analyser()});
+document.addEventListener('change',async e=>{
+  if(e.target.name==='per'){localStorage.per=e.target.value;afficher()}
+  if(e.target.id==='photo'&&e.target.files[0]){
+    const id=$('#fin').dataset.id;$('#err').textContent='';
+    try{const img=await reduire(e.target.files[0]);await base('photos','readwrite',s=>s.add({liv:id,img}));await majPhotos(id)}
+    catch{if($('#err'))$('#err').textContent='La photo n’a pas pu être enregistrée. Réessaie.'}
+    e.target.value='';
+  }
+});
+document.addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target;
+  if(f.id==='fin')return terminer('livree');
+  const v=n=>f[n].value.trim();
+  if(!brouillon.p&&!brouillon.lien&&!v('adr')){$('#err').textContent='Ajoute un lien, une adresse ou un point sur la carte.';return}
+  if(v('montant')&&!chiffres(v('montant'))){$('#err').textContent='Écris le montant en chiffres.';return}
+  const l=lit(f.dataset.id)||{id:crypto.randomUUID(),etat:'afaire',cree:Date.now()};
+  await garder({...l,...brouillon,client:v('client')||'Client',tel:v('tel'),adr:v('adr'),montant:nombre(v('montant')),note:v('note')});
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+  location.hash='#/';
+});
+function afficher(){
+  if(carte)carte.remove();carte=mMoi=trace=cible=null;
+  const[p,id]=page(),nom=Object.hasOwn(E,p)?p:'';
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#/'+nom));
+  E[nom](id);
+}
+addEventListener('hashchange',()=>{scrollTo(0,0);afficher()});
+/* ---------- Exemples de la démo (inventés) ---------- */
+async function exemples(){
+  const h=3600e3,n=Date.now(),mode=['Espèces','Espèces','Carte'];
+  const faire=[['Client exemple A','Boulevard d’Anfa, Casablanca',[33.5925,-7.6358],320,'3e étage'],['Client exemple B','Quartier Maârif, Casablanca',[33.5822,-7.6345],180,''],['Client exemple C','Aïn Diab, Casablanca',[33.5930,-7.6700],450,'Appeler en arrivant']];
+  const fait=[['Client exemple D','Quartier Gauthier, Casablanca',[33.5895,-7.6290],250,250,Math.max(minuit(),n-h)],['Client exemple E','Habous, Casablanca',[33.5790,-7.6060],400,380,n-26*h],['Client exemple F','Bourgogne, Casablanca',[33.6000,-7.6400],150,150,n-50*h]];
+  const c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=480;
+  x.fillStyle='#cfd6dc';x.fillRect(0,0,480,480);x.fillStyle='#b98a55';x.fillRect(110,150,260,210);x.fillStyle='#e2c08f';x.fillRect(215,150,50,210);x.fillStyle='#15181c';x.font='bold 32px system-ui';x.textAlign='center';x.fillText('Photo exemple',240,430);
+  for(const[i,[client,adr,p,montant,note]]of faire.entries())await garder({id:crypto.randomUUID(),demo:true,etat:'afaire',cree:n+i,client,adr,p,precis:true,montant,note,tel:'',lien:''});
+  for(const[i,[client,adr,p,montant,encaisse,fin]]of fait.entries()){
+    const id=crypto.randomUUID();await garder({id,demo:true,etat:'livree',cree:fin-h,fin,client,adr,p,precis:true,montant,encaisse,mode:mode[i],note:'',tel:'',lien:'',remarque:'',nbPhotos:1});
+    await base('photos','readwrite',s=>s.add({liv:id,img:c.toDataURL('image/jpeg',.7)}));
+  }
+}
+(async()=>{
+  liste=await base('livraisons','readonly',s=>s.getAll());
+  if(!localStorage.vu){if(!liste.length)await exemples();localStorage.vu='1'}
+  if(localStorage.gps)gps();
+  const q=new URLSearchParams(location.search),partage=[q.get('title'),q.get('text'),q.get('url')].filter(Boolean).join(' ');
+  if(partage){history.replaceState(null,'',location.pathname+'#/n');afficher();$('#liv').colle.value=partage;analyser()}
+  else afficher();
+  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+})().catch(e=>{vue.innerHTML='<div class="info">L’application ne peut pas enregistrer sur ce téléphone. Quitte la navigation privée puis réessaie.</div>';console.error(e)});
+</script>
+</body>
+</html>
