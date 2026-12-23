@@ -1,5 +1,5 @@
 // Ouvre l'app même sans internet. Pages : réseau d'abord (3 s), sinon la copie gardée.
-const C='livreur-2',LIB='https://unpkg.com/leaflet@1.9.4/dist/';
+const C='livreur-3',LIB='https://unpkg.com/leaflet@1.9.4/dist/';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','commande.html','manifest.webmanifest','icon-192.png',LIB+'leaflet.js',LIB+'leaflet.css'])))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
